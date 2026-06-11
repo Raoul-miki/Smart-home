@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0B1220">
+    <title>Historique — Smart Home</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        .history-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.2rem 1.5rem;
+            background: var(--card-bg, #0f1e35);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .history-header a { color: var(--accent, #4fc3f7); text-decoration: none; font-size: 0.95rem; }
+        .history-header h1 { font-size: 1.2rem; margin: 0; }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            padding: 1.2rem 1.5rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 0.55rem 1.2rem;
+            border-radius: 8px 8px 0 0;
+            border: none;
+            background: rgba(255,255,255,0.05);
+            color: #aaa;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: background 0.2s, color 0.2s;
+        }
+        .tab-btn.active { background: var(--accent, #4fc3f7); color: #07101f; font-weight: 700; }
+
+        .tab-content { display: none; padding: 1.5rem; }
+        .tab-content.active { display: block; }
+
+        .tab-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 1rem;
+        }
+        .pdf-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 1.1rem;
+            border-radius: 8px;
+            border: none;
+            background: #e74c3c;
+            color: #fff;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .pdf-btn:hover { background: #c0392b; }
+
+        .history-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        .history-table th {
+            text-align: left;
+            padding: 0.7rem 1rem;
+            background: rgba(255,255,255,0.05);
+            color: #aaa;
+            font-weight: 600;
+        }
+        .history-table td { padding: 0.65rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .history-table tr:hover td { background: rgba(255,255,255,0.03); }
+
+        .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .badge-danger  { background: rgba(244,67,54,0.2);   color: #ef5350; }
+        .badge-ok      { background: rgba(76,175,80,0.2);   color: #66bb6a; }
+        .badge-on      { background: rgba(79,195,247,0.2);  color: #4fc3f7; }
+        .badge-off     { background: rgba(255,255,255,0.1); color: #aaa; }
+        .badge-motion  { background: rgba(255,167,38,0.2);  color: #ffa726; }
+
+        .empty-state { text-align: center; padding: 3rem 1rem; color: #555; }
+        .empty-state span { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+
+        .refresh-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.8rem 1.5rem;
+            font-size: 0.85rem;
+            color: #666;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .refresh-bar button {
+            padding: 0.35rem 0.9rem;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: transparent;
+            color: var(--accent, #4fc3f7);
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="history-header">
+    <a href="index.html">← Dashboard</a>
+    <h1>📋 Historique des événements</h1>
+</div>
+
+<div class="refresh-bar">
+    <span id="lastUpdate">Chargement...</span>
+    <button onclick="loadAll()">🔄 Actualiser</button>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('gas')">🌫️ Gaz</button>
+    <button class="tab-btn"        onclick="switchTab('motion')">🚶 Mouvements</button>
+    <button class="tab-btn"        onclick="switchTab('temperature')">🌡️ Température</button>
+    <button class="tab-btn"        onclick="switchTab('light')">☀️ Luminosité</button>
+</div>
+
+<!-- Gaz -->
+<div id="tab-gas" class="tab-content active">
+    <div class="tab-toolbar">
+        <button class="pdf-btn" onclick="downloadPDF('gas')">⬇️ Télécharger PDF</button>
+    </div>
+    <table class="history-table">
+        <thead><tr><th>Date</th><th>Heure</th><th>Statut</th><th>Buzzer</th></tr></thead>
+        <tbody id="gasBody"></tbody>
+    </table>
+    <div id="gasEmpty" class="empty-state hidden"><span>✅</span>Aucune fuite détectée.</div>
+</div>
+
+<!-- Mouvement -->
+<div id="tab-motion" class="tab-content">
+    <div class="tab-toolbar">
+        <button class="pdf-btn" onclick="downloadPDF('motion')">⬇️ Télécharger PDF</button>
+    </div>
+    <table class="history-table">
+        <thead><tr><th>Date</th><th>Heure</th><th>Événement</th></tr></thead>
+        <tbody id="motionBody"></tbody>
+    </table>
+    <div id="motionEmpty" class="empty-state hidden"><span>🏠</span>Aucun mouvement enregistré.</div>
+</div>
+
+<!-- Température -->
+<div id="tab-temperature" class="tab-content">
+    <div class="tab-toolbar">
+        <button class="pdf-btn" onclick="downloadPDF('temperature')">⬇️ Télécharger PDF</button>
+    </div>
+    <table class="history-table">
+        <thead><tr><th>Date</th><th>Heure</th><th>Température</th><th>Humidité</th><th>Ventilateur</th></tr></thead>
+        <tbody id="temperatureBody"></tbody>
+    </table>
+    <div id="temperatureEmpty" class="empty-state hidden"><span>🌡️</span>Aucune donnée température.</div>
+</div>
+
+<!-- Luminosité -->
+<div id="tab-light" class="tab-content">
+    <div class="tab-toolbar">
+        <button class="pdf-btn" onclick="downloadPDF('light')">⬇️ Télécharger PDF</button>
+    </div>
+    <table class="history-table">
+        <thead><tr><th>Date</th><th>Heure</th><th>Luminosité</th><th>LED lumière</th></tr></thead>
+        <tbody id="lightBody"></tbody>
+    </table>
+    <div id="lightEmpty" class="empty-state hidden"><span>☀️</span>Aucune donnée luminosité.</div>
+</div>
+
+<script>
+    const apiHost = localStorage.getItem('piHost') || 'localhost';
+    const apiPort = localStorage.getItem('piPort') || '3000';
+    const apiBase = `http://${apiHost}:${apiPort}`;
+
+    const cache = { gas: [], motion: [], temperature: [], light: [] };
+
+    function formatDateTime(isoStr) {
+        const d = new Date(isoStr);
+        const date = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const time = d.toLocaleTimeString('fr-FR');
+        return { date, time };
+    }
+
+    function switchTab(name) {
+        const names = ['gas', 'motion', 'temperature', 'light'];
+        document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', names[i] === name));
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    function downloadPDF(type) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const now = new Date().toLocaleString('fr-FR');
+
+        const titles = {
+            gas:         'Historique - Alertes Gaz',
+            motion:      'Historique - Mouvements',
+            temperature: 'Historique - Temperature & Humidite',
+            light:       'Historique - Luminosite'
+        };
+
+        const headers = {
+            gas:         [['Date', 'Heure', 'Statut', 'Buzzer']],
+            motion:      [['Date', 'Heure', 'Evenement']],
+            temperature: [['Date', 'Heure', 'Temperature', 'Humidite', 'Ventilateur']],
+            light:       [['Date', 'Heure', 'Luminosite (lux)', 'LED lumiere']]
+        };
+
+        const rows = cache[type].map(r => {
+            const { date, time } = formatDateTime(r.timestamp);
+            if (type === 'gas')         return [date, time, r.detecte ? 'Gaz detecte' : 'Normal', r.buzzer ? 'Actif' : 'Inactif'];
+            if (type === 'motion')      return [date, time, r.etat];
+            if (type === 'temperature') return [date, time, `${r.temperature} C`, `${r.humidity} %`, r.relay ? 'ON' : 'OFF'];
+            if (type === 'light')       return [date, time, `${r.lux} lux`, r.light_led ? 'ON' : 'OFF'];
+        });
+
+        doc.setFontSize(16);
+        doc.setTextColor(40);
+        doc.text('Smart Home Dashboard', 14, 18);
+        doc.setFontSize(11);
+        doc.setTextColor(100);
+        doc.text(titles[type], 14, 26);
+        doc.text(`Genere le : ${now}`, 14, 33);
+        doc.text(`Total : ${rows.length} entrees`, 14, 40);
+
+        doc.autoTable({
+            head: headers[type],
+            body: rows,
+            startY: 46,
+            styles: { fontSize: 9, cellPadding: 3 },
+            headStyles: { fillColor: [15, 30, 53], textColor: [79, 195, 247], fontStyle: 'bold' },
+            alternateRowStyles: { fillColor: [245, 248, 255] },
+            margin: { left: 14, right: 14 }
+        });
+
+        doc.save(`historique_${type}_${new Date().toISOString().slice(0,10)}.pdf`);
+    }
+
+    async function loadGas() {
+        const res = await fetch(`${apiBase}/api/history/gas`);
+        const rows = await res.json();
+        cache.gas = rows;
+        const tbody = document.getElementById('gasBody');
+        const empty = document.getElementById('gasEmpty');
+        tbody.innerHTML = '';
+        if (rows.length === 0) { empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        rows.forEach(r => {
+            const { date, time } = formatDateTime(r.timestamp);
+            const badge  = r.detecte ? `<span class="badge badge-danger">Gaz détecté</span>` : `<span class="badge badge-ok">Normal</span>`;
+            const buzzer = r.buzzer  ? `<span class="badge badge-on">Actif</span>`           : `<span class="badge badge-off">Inactif</span>`;
+            tbody.innerHTML += `<tr><td>${date}</td><td>${time}</td><td>${badge}</td><td>${buzzer}</td></tr>`;
+        });
+    }
+
+    async function loadMotion() {
+        const res = await fetch(`${apiBase}/api/history/motion`);
+        const rows = await res.json();
+        cache.motion = rows;
+        const tbody = document.getElementById('motionBody');
+        const empty = document.getElementById('motionEmpty');
+        tbody.innerHTML = '';
+        if (rows.length === 0) { empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        rows.forEach(r => {
+            const { date, time } = formatDateTime(r.timestamp);
+            const badge = r.etat === 'Détecté' ? `<span class="badge badge-motion">Détecté</span>` : `<span class="badge badge-ok">Terminé</span>`;
+            tbody.innerHTML += `<tr><td>${date}</td><td>${time}</td><td>${badge}</td></tr>`;
+        });
+    }
+
+    async function loadTemperature() {
+        const res = await fetch(`${apiBase}/api/history/temperature`);
+        const rows = await res.json();
+        cache.temperature = rows;
+        const tbody = document.getElementById('temperatureBody');
+        const empty = document.getElementById('temperatureEmpty');
+        tbody.innerHTML = '';
+        if (rows.length === 0) { empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        rows.forEach(r => {
+            const { date, time } = formatDateTime(r.timestamp);
+            const relay = r.relay ? `<span class="badge badge-on">ON</span>` : `<span class="badge badge-off">OFF</span>`;
+            tbody.innerHTML += `<tr><td>${date}</td><td>${time}</td><td>${r.temperature} °C</td><td>${r.humidity} %</td><td>${relay}</td></tr>`;
+        });
+    }
+
+    async function loadLight() {
+        const res = await fetch(`${apiBase}/api/history/light`);
+        const rows = await res.json();
+        cache.light = rows;
+        const tbody = document.getElementById('lightBody');
+        const empty = document.getElementById('lightEmpty');
+        tbody.innerHTML = '';
+        if (rows.length === 0) { empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        rows.forEach(r => {
+            const { date, time } = formatDateTime(r.timestamp);
+            const led = r.light_led ? `<span class="badge badge-on">ON</span>` : `<span class="badge badge-off">OFF</span>`;
+            tbody.innerHTML += `<tr><td>${date}</td><td>${time}</td><td>${r.lux} lux</td><td>${led}</td></tr>`;
+        });
+    }
+
+    async function loadAll() {
+        await Promise.all([loadGas(), loadMotion(), loadTemperature(), loadLight()]);
+        document.getElementById('lastUpdate').textContent = 'Mise à jour : ' + new Date().toLocaleTimeString('fr-FR');
+    }
+
+    loadAll();
+</script>
+</body>
+</html>

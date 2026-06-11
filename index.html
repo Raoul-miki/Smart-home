@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0B1220">
+    <title>Smart Home Dashboard</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body>
+
+<header class="topbar">
+    <div>
+        <p class="subtitle">Dashboard mobile</p>
+        <h1>🏠 Smart Home Dashboard</h1>
+    </div>
+    <div class="top-actions">
+        <button id="themeBtn" class="plain-btn">🌗 Mode clair</button>
+        <button id="configBtn" class="plain-btn">⚙️ Config</button>
+        <a href="history.html" class="plain-btn" style="text-decoration:none">📋 Historique</a>
+        <button id="installBtn" class="install-btn" hidden>Ajouter à l'écran d'accueil</button>
+    </div>
+</header>
+
+<div id="installBanner" class="pwa-banner hidden">
+    <div>
+        <strong>Installez l'application</strong>
+        <p>Ajoutez ce dashboard à l'écran d'accueil de votre téléphone.</p>
+    </div>
+    <div class="banner-actions">
+        <button id="bannerInstallBtn" class="install-btn">Installer</button>
+        <button id="bannerCloseBtn" class="plain-btn">Fermer</button>
+    </div>
+</div>
+
+<div id="loadingOverlay" class="loading-overlay">
+    <div class="loader-card">
+        <div class="spinner"></div>
+        <p>Chargement du dashboard...</p>
+    </div>
+</div>
+
+<section class="config-panel hidden" id="configPanel">
+    <div class="config-header">
+        <div>
+            <h2>Configuration Raspberry Pi</h2>
+            <p>Adresse IP et port du serveur Node.js sur le Pi.</p>
+        </div>
+        <button id="closeConfig" class="plain-btn">Fermer</button>
+    </div>
+    <div class="config-grid">
+        <div class="config-card">
+            <label for="piHost">Adresse IP du Pi</label>
+            <input id="piHost" type="text" placeholder="192.168.1.10" />
+        </div>
+        <div class="config-card">
+            <label for="piPort">Port API</label>
+            <input id="piPort" type="text" placeholder="3000" />
+        </div>
+    </div>
+    <div class="config-actions">
+        <button id="saveConfig" class="save-btn">Sauvegarder</button>
+    </div>
+</section>
+
+<div class="sensors-grid">
+
+    <!-- ── PIR Mouvement GPIO 22 ── -->
+    <div class="sensor-card">
+        <h2>🚶 Mouvement <small>GPIO 22</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="motionStatus">--</span></p>
+            <p><strong>Valeur :</strong> <span id="motionValue">--</span></p>
+        </div>
+        <h3>Activités récentes</h3>
+        <table class="activity-table" id="motionActivities">
+            <thead><tr><th>Heure</th><th>Événement</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <!-- ── LED Mouvement GPIO 17 ── -->
+    <div class="sensor-card">
+        <h2>💡 LED Mouvement <small>GPIO 17</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="ledStatus">--</span></p>
+            <p><strong>Valeur :</strong> <span id="ledValue">--</span></p>
+            <button onclick="toggleLED()">Basculer manuellement</button>
+        </div>
+        <h3>Activités récentes</h3>
+        <table class="activity-table" id="ledActivities">
+            <thead><tr><th>Heure</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <!-- ── MQ Gaz GPIO 27 ── -->
+    <div class="sensor-card">
+        <h2>🌫️ Gaz <small>GPIO 27</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="gasStatus">--</span></p>
+            <p><strong>Valeur :</strong> <span id="gasValue">--</span></p>
+        </div>
+        <h3>Activités récentes</h3>
+        <table class="activity-table" id="gasActivities">
+            <thead><tr><th>Heure</th><th>Niveau</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <!-- ── Buzzer GPIO 23 ── -->
+    <div class="sensor-card">
+        <h2>🔔 Buzzer <small>GPIO 23</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="buzzerStatus">--</span></p>
+            <p>S'active automatiquement quand du gaz est détecté.</p>
+        </div>
+    </div>
+
+    <!-- ── DHT11 GPIO 4 ── -->
+    <div class="sensor-card">
+        <h2>🌡️ Température / Humidité <small>GPIO 4</small></h2>
+        <div class="sensor-info">
+            <p><strong>Température :</strong> <span id="temperatureValue">--</span></p>
+            <p><strong>Humidité :</strong>    <span id="humidityValue">--</span></p>
+            <p><small>Ventilateur ON automatiquement si T° ≥ 28 °C</small></p>
+        </div>
+    </div>
+
+    <!-- ── Relais Ventilateur GPIO 24 ── -->
+    <div class="sensor-card">
+        <h2>💨 Ventilateur (Relais) <small>GPIO 24</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="relayStatus">--</span></p>
+            <p><strong>Valeur :</strong> <span id="relayValue">--</span></p>
+            <button onclick="toggleRelay()">Basculer manuellement</button>
+        </div>
+        <h3>Activités récentes</h3>
+        <table class="activity-table" id="relayActivities">
+            <thead><tr><th>Heure</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <!-- ── BH1750 Lumière I2C ── -->
+    <div class="sensor-card">
+        <h2>☀️ Luminosité <small>BH1750 I2C</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="lightStatus">--</span></p>
+            <p><strong>Valeur :</strong>  <span id="lightValue">--</span></p>
+        </div>
+    </div>
+
+    <!-- ── LED Lumière GPIO 5 ── -->
+    <div class="sensor-card">
+        <h2>💡 LED Lumière <small>GPIO 5</small></h2>
+        <div class="sensor-info">
+            <p><strong>Statut :</strong> <span id="lightLedStatus">--</span></p>
+            <p><strong>Valeur :</strong> <span id="lightLedValue">--</span></p>
+            <p><small>S'allume automatiquement si luminosité &lt; 30 lux</small></p>
+        </div>
+    </div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "Smart Home Dashboard",
+  "short_name": "SmartHome",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#07101f",
+  "theme_color": "#0B1220",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192"
+    }
+  ]
+}
